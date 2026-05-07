@@ -1,61 +1,71 @@
-import { useState } from "react";
-import SearchBar from "./components/SearchBar";
-import FoodList from "./components/FoodList";
-import "./App.css";
+import { useReducer } from "react";
+import { Routes, Route } from "react-router-dom";
+
+import NavBar from "./components/NavBar";
+
+import HomePage from "./pages/HomePage";
+import DetailPage from "./pages/DetailPage";
+import SavedPage from "./pages/SavedPage";
+
+function savedReducer(state, action) {
+  switch (action.type) {
+    case "ADD":
+      const exists = state.find(
+        (item) => item.code === action.product.code
+      );
+
+      if (exists) return state;
+
+      return [...state, action.product];
+
+    case "REMOVE":
+      return state.filter(
+        (item) => item.code !== action.code
+      );
+
+    default:
+      return state;
+  }
+}
 
 function App() {
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
-
-  const handleSearch = async (query) => {
-    try {
-      setLoading(true);
-      setSearched(true);
-
-      const response = await fetch(
-        `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
-          query
-        )}&search_simple=1&action=process&json=1`
-      );
-
-      const data = await response.json();
-
-      const filteredProducts = data.products.filter(
-        (p) => p.product_name && p.product_name.trim() !== ""
-      );
-
-      setResults(filteredProducts);
-    } catch (error) {
-      console.error("Error fetching data:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [saved, dispatch] = useReducer(
+    savedReducer,
+    []
+  );
 
   return (
-    <div className="app">
-      <h1>FoodFacts</h1>
+    <div>
+      <NavBar savedCount={saved.length} />
 
-      <SearchBar onSearch={handleSearch} />
+      <main>
+        <Routes>
+          <Route
+            path="/"
+            element={<HomePage />}
+          />
 
-      {!searched && !loading && (
-        <p className="message">
-          Search for any food to see nutrition info.
-        </p>
-      )}
+          <Route
+            path="/product/:barcode"
+            element={
+              <DetailPage
+                saved={saved}
+                dispatch={dispatch}
+              />
+            }
+          />
 
-      {loading && (
-        <p className="message">Loading...</p>
-      )}
-
-      {searched && !loading && results.length === 0 && (
-        <p className="message">No results found.</p>
-      )}
-
-      {results.length > 0 && (
-        <FoodList products={results} />
-      )}
+          <Route
+            path="/saved"
+            element={
+              <SavedPage
+                saved={saved}
+                dispatch={dispatch}
+              />
+            }
+          />
+        </Routes>
+      </main>
     </div>
   );
 }
